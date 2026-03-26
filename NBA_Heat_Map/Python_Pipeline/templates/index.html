@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NBA Shot Chart Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #121212;
+      color: #E0E0E0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      text-align: center;
+      padding: 2rem 1rem 1rem;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #FFFFFF;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      font-size: 0.9rem;
+      color: #888;
+      margin-top: 0.3rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 1.5rem;
+      max-width: 700px;
+      width: 100%;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      position: relative;
+    }
+
+    .field label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #999;
+    }
+
+    .field input,
+    .field select {
+      background: #1E1E1E;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #E0E0E0;
+      font-size: 0.95rem;
+      padding: 0.6rem 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 260px;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: #702F8A;
+    }
+
+    .field select {
+      width: 160px;
+      cursor: pointer;
+    }
+
+    /* Autocomplete dropdown */
+    .autocomplete-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #1E1E1E;
+      border: 1px solid #333;
+      border-top: none;
+      border-radius: 0 0 8px 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      z-index: 100;
+      display: none;
+    }
+
+    .autocomplete-list.visible {
+      display: block;
+    }
+
+    .autocomplete-item {
+      padding: 0.55rem 0.9rem;
+      cursor: pointer;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #262626;
+      transition: background 0.15s;
+    }
+
+    .autocomplete-item:hover,
+    .autocomplete-item.active {
+      background: #2A2A2A;
+    }
+
+    .autocomplete-item .tag {
+      font-size: 0.7rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      margin-left: 0.5rem;
+      vertical-align: middle;
+    }
+
+    .tag.active-tag {
+      background: #1B5E20;
+      color: #A5D6A7;
+    }
+
+    .tag.retired-tag {
+      background: #333;
+      color: #999;
+    }
+
+    .generate-btn {
+      background: #702F8A;
+      color: #FFF;
+      border: none;
+      border-radius: 8px;
+      padding: 0.6rem 1.6rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .generate-btn:hover {
+      background: #8B3DA8;
+    }
+
+    .generate-btn:active {
+      transform: scale(0.97);
+    }
+
+    .generate-btn:disabled {
+      background: #444;
+      cursor: not-allowed;
+      color: #888;
+    }
+
+    /* Chart area */
+    .chart-container {
+      max-width: 800px;
+      width: 100%;
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .chart-container img {
+      max-width: 100%;
+      border-radius: 8px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+    }
+
+    .loading {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      padding: 3rem;
+    }
+
+    .loading.visible {
+      display: flex;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid #333;
+      border-top-color: #702F8A;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      font-size: 0.9rem;
+      color: #888;
+    }
+
+    .error-msg {
+      color: #EF5350;
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 1rem;
+    }
+
+    .shot-count {
+      font-size: 0.8rem;
+      color: #666;
+      margin-top: 0.5rem;
+    }
+
+    /* Scrollbar styling */
+    .autocomplete-list::-webkit-scrollbar {
+      width: 6px;
+    }
+    .autocomplete-list::-webkit-scrollbar-track {
+      background: #1E1E1E;
+    }
+    .autocomplete-list::-webkit-scrollbar-thumb {
+      background: #444;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>NBA Shot Chart Generator</h1>
+    <p>Search a player, pick a season, and generate their shot chart</p>
+  </header>
+
+  <div class="controls">
+    <div class="field">
+      <label for="player-input">Player</label>
+      <input
+        id="player-input"
+        type="text"
+        placeholder="Type a player name..."
+        autocomplete="off"
+      />
+      <div id="autocomplete-list" class="autocomplete-list"></div>
+    </div>
+
+    <div class="field">
+      <label for="season-select">Season</label>
+      <select id="season-select" disabled>
+        <option value="">Select player first</option>
+      </select>
+    </div>
+
+    <button id="generate-btn" class="generate-btn" disabled>
+      Generate
+    </button>
+  </div>
+
+  <div id="loading" class="loading">
+    <div class="spinner"></div>
+    <div class="loading-text">Generating shot chart... this may take 10-20 seconds</div>
+  </div>
+
+  <div id="error" class="error-msg" style="display:none;"></div>
+
+  <div id="chart-container" class="chart-container" style="display:none;">
+    <img id="chart-img" alt="Shot chart" />
+    <div id="shot-count" class="shot-count"></div>
+  </div>
+
+  <script>
+    const playerInput = document.getElementById('player-input');
+    const autocompleteList = document.getElementById('autocomplete-list');
+    const seasonSelect = document.getElementById('season-select');
+    const generateBtn = document.getElementById('generate-btn');
+    const loadingDiv = document.getElementById('loading');
+    const errorDiv = document.getElementById('error');
+    const chartContainer = document.getElementById('chart-container');
+    const chartImg = document.getElementById('chart-img');
+    const shotCountDiv = document.getElementById('shot-count');
+
+    let selectedPlayer = null;
+    let debounceTimer = null;
+    let activeIndex = -1;
+
+    // --- Player search with debounce ---
+    playerInput.addEventListener('input', () => {
+      const q = playerInput.value.trim();
+      clearTimeout(debounceTimer);
+
+      if (q.length < 2) {
+        hideAutocomplete();
+        return;
+      }
+
+      debounceTimer = setTimeout(() => searchPlayers(q), 200);
+    });
+
+    async function searchPlayers(q) {
+      try {
+        const resp = await fetch(`/api/players/search?q=${encodeURIComponent(q)}`);
+        const players = await resp.json();
+        renderAutocomplete(players);
+      } catch (err) {
+        console.error('Search failed:', err);
+      }
+    }
+
+    function renderAutocomplete(players) {
+      autocompleteList.innerHTML = '';
+      activeIndex = -1;
+
+      if (players.length === 0) {
+        hideAutocomplete();
+        return;
+      }
+
+      players.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = 'autocomplete-item';
+        div.dataset.index = idx;
+
+        const tagClass = p.is_active ? 'active-tag' : 'retired-tag';
+        const tagText = p.is_active ? 'Active' : 'Retired';
+        div.innerHTML = `${p.full_name} <span class="tag ${tagClass}">${tagText}</span>`;
+
+        div.addEventListener('click', () => selectPlayer(p));
+        div.addEventListener('mouseenter', () => {
+          setActiveItem(idx);
+        });
+        autocompleteList.appendChild(div);
+      });
+
+      autocompleteList.classList.add('visible');
+    }
+
+    function setActiveItem(idx) {
+      const items = autocompleteList.querySelectorAll('.autocomplete-item');
+      items.forEach(item => item.classList.remove('active'));
+      if (idx >= 0 && idx < items.length) {
+        items[idx].classList.add('active');
+        activeIndex = idx;
+      }
+    }
+
+    // Keyboard navigation
+    playerInput.addEventListener('keydown', (e) => {
+      const items = autocompleteList.querySelectorAll('.autocomplete-item');
+      if (!items.length) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveItem(Math.min(activeIndex + 1, items.length - 1));
+        items[activeIndex]?.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveItem(Math.max(activeIndex - 1, 0));
+        items[activeIndex]?.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter' && activeIndex >= 0) {
+        e.preventDefault();
+        items[activeIndex].click();
+      } else if (e.key === 'Escape') {
+        hideAutocomplete();
+      }
+    });
+
+    function hideAutocomplete() {
+      autocompleteList.classList.remove('visible');
+      autocompleteList.innerHTML = '';
+      activeIndex = -1;
+    }
+
+    // Close autocomplete when clicking outside
+    document.addEventListener('click', (e) => {
+      if (!playerInput.contains(e.target) && !autocompleteList.contains(e.target)) {
+        hideAutocomplete();
+      }
+    });
+
+    // --- Select player and fetch seasons ---
+    async function selectPlayer(player) {
+      selectedPlayer = player;
+      playerInput.value = player.full_name;
+      hideAutocomplete();
+
+      // Reset season dropdown
+      seasonSelect.innerHTML = '<option value="">Loading seasons...</option>';
+      seasonSelect.disabled = true;
+      generateBtn.disabled = true;
+
+      try {
+        const resp = await fetch(`/api/players/${player.id}/seasons`);
+        const seasons = await resp.json();
+
+        if (seasons.error) {
+          seasonSelect.innerHTML = '<option value="">Error loading seasons</option>';
+          return;
+        }
+
+        seasonSelect.innerHTML = '';
+        seasons.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s.season;
+          opt.textContent = `${s.season} (${s.team_abbr})`;
+          seasonSelect.appendChild(opt);
+        });
+
+        seasonSelect.disabled = false;
+        generateBtn.disabled = false;
+      } catch (err) {
+        seasonSelect.innerHTML = '<option value="">Error loading seasons</option>';
+        console.error('Season fetch failed:', err);
+      }
+    }
+
+    // --- Generate heatmap ---
+    generateBtn.addEventListener('click', generateHeatmap);
+
+    async function generateHeatmap() {
+      if (!selectedPlayer || !seasonSelect.value) return;
+
+      // Show loading, hide others
+      loadingDiv.classList.add('visible');
+      chartContainer.style.display = 'none';
+      errorDiv.style.display = 'none';
+      generateBtn.disabled = true;
+
+      try {
+        const resp = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            player_id: selectedPlayer.id,
+            season: seasonSelect.value,
+            player_name: selectedPlayer.full_name,
+          }),
+        });
+
+        const data = await resp.json();
+
+        if (!resp.ok || data.error) {
+          showError(data.error || 'Unknown error');
+          return;
+        }
+
+        // Display the chart
+        chartImg.src = `data:image/png;base64,${data.image}`;
+        shotCountDiv.textContent = `${data.shots.toLocaleString()} total shots`;
+        chartContainer.style.display = 'block';
+      } catch (err) {
+        showError(`Request failed: ${err.message}`);
+      } finally {
+        loadingDiv.classList.remove('visible');
+        generateBtn.disabled = false;
+      }
+    }
+
+    function showError(msg) {
+      errorDiv.textContent = msg;
+      errorDiv.style.display = 'block';
+    }
+  </script>
+</body>
+</html>
