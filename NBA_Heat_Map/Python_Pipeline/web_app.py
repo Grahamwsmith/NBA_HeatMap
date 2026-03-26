@@ -13,6 +13,9 @@ import io
 import logging
 import time
 
+import matplotlib
+matplotlib.use("Agg")
+
 from flask import Flask, jsonify, render_template, request
 
 logger = logging.getLogger(__name__)
@@ -127,12 +130,12 @@ def generate_heatmap():
 
     try:
         # Import pipeline modules
-        from Python_Pipeline.nba_data_fetch import fetch_player_shots, fetch_league_shots
-        from Python_Pipeline.heatmap_generator import (
+        from nba_data_fetch import fetch_player_shots, fetch_league_shots
+        from heatmap_generator import (
             HeatmapConfig, compute_hex_stats, compute_league_avg,
             plot_hexbin_heatmap,
         )
-        from Python_Pipeline.team_colors import team_abbr_from_id
+        from team_colors import team_abbr_from_id
 
         # 1. Fetch player shots
         logger.info("Fetching shots for player %d, season %s", player_id, season)
@@ -176,7 +179,7 @@ def generate_heatmap():
         title = f"{player_name} — Shot Chart" if player_name else "Shot Chart"
 
         # 6. Render the heatmap
-        from Python_Pipeline.team_colors import get_team_colors
+        from team_colors import get_team_colors
         team_display = team_abbr
         tc = get_team_colors(team_abbr) if team_abbr else None
         team_color = tc["primary"] if tc else None

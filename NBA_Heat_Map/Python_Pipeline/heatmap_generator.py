@@ -19,9 +19,9 @@ from matplotlib.axes import Axes
 from matplotlib.collections import PolyCollection
 from matplotlib.figure import Figure
 
-from .court import HOOP_CENTER_Y, create_court_figure, draw_court
-from .nba_data_fetch import ShotData
-from .team_colors import get_team_colors
+from court import HOOP_CENTER_Y, create_court_figure, draw_court
+from nba_data_fetch import ShotData
+from team_colors import get_team_colors
 
 logger = logging.getLogger(__name__)
 
@@ -321,28 +321,28 @@ def plot_hexbin_heatmap(
         cbar.set_ticks([-abs_max, 0, abs_max])
         cbar.set_ticklabels([f"{-abs_max:+.0%}", "Avg", f"{+abs_max:+.0%}"])
         fig.text(0.5, 0.015, "Colour = FG% vs League Avg  \u00b7  Dot size = Shot Volume",
-                 ha="center", fontsize=8, color=label_color)
+                 ha="center", fontsize=12, color=label_color)
     else:
         fg_min_v = hex_stats[color_col].min() if len(hex_stats) else 0
         fg_max_v = hex_stats[color_col].max() if len(hex_stats) else 1
         cbar.set_ticks([fg_min_v, fg_max_v])
         cbar.set_ticklabels([f"{fg_min_v:.0%}", f"{fg_max_v:.0%}"])
         fig.text(0.5, 0.015, "Colour = FG%  \u00b7  Dot size = Shot Volume",
-                 ha="center", fontsize=8, color=label_color)
-    cbar.ax.tick_params(colors=tick_color, labelsize=8, length=0)
+                 ha="center", fontsize=12, color=label_color)
+    cbar.ax.tick_params(colors=tick_color, labelsize=12, length=0)
 
     # --- Title & subtitle (top centre) ------------------------------------
-    title_color = "#1a1a1a" if config.theme == "light" else "white"
+    title_color = team_color if team_color else ("#1a1a1a" if config.theme == "light" else "white")
     sub_color = "#666666" if config.theme == "light" else "#888888"
-    fig.suptitle(title, color=title_color, fontsize=16, fontweight="bold", y=0.97)
+    fig.suptitle(title, color=title_color, fontsize=23, fontweight="bold", fontfamily="serif", y=0.97)
     if subtitle:
-        fig.text(0.5, 0.93, subtitle, ha="center", color=sub_color,
-                 fontsize=10, fontstyle="italic")
+        fig.text(0.5, 0.88, subtitle, ha="center", color=sub_color,
+                 fontsize=14, fontstyle="italic", fontfamily="serif")
 
     # --- Team name on the right side (vertical, centered) -----------------
     if team_display and team_color:
         fig.text(0.97, 0.5, team_display, ha="center", va="center",
-                 color=team_color, fontsize=22, fontweight="bold",
+                 color=team_color, fontsize=24, fontweight="bold", fontfamily="serif",
                  rotation=270, alpha=0.9)
 
     fig.tight_layout(rect=[0, 0.06, 0.94, 0.92])
